@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 350" width="840" height="350" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">review-eval — Blind, Repeatable Evaluation for AI Reviewers</title>
+  <desc id="hero-desc">Four-stage business-value workflow for evaluating AI code, security, document, and plan reviewers: 1. Blind Defect Tests evaluate reviewers on real past bugs without leaking answers; 2. Any CLI or Model benchmarks built-in or custom AI CLIs on identical cases; 3. Recall vs. Noise tracks real bugs caught against false alarms across repeated runs; 4. Proven Improvements confirm whether a new model or prompt genuinely improves review quality.</desc>
+  <defs>
+    <pattern id="grid-light" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#57606a" stroke-width="0.75" stroke-opacity="0.06"/>
+    </pattern>
+    <marker id="arrow-light" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0550ae"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="840" height="350" rx="16" fill="#ffffff"/>
+  <rect x="12" y="12" width="816" height="326" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.25"/>
+  <rect x="12" y="12" width="816" height="326" rx="14" fill="url(#grid-light)"/>
+
+  <!-- Header -->
+  <g transform="translate(36, 34)">
+    <rect x="0" y="0" width="34" height="34" rx="8" fill="#ffffff" stroke="#0550ae" stroke-width="1.25"/>
+    <path d="M17 7.5l7.2 2.9v5.6c0 4.7-3 8.8-7.2 10.4-4.2-1.6-7.2-5.7-7.2-10.4v-5.6L17 7.5z" fill="none" stroke="#0550ae" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M14.1 17l2.1 2.1 3.9-4.1" fill="none" stroke="#116329" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="82" y="53" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.02em">review-eval</text>
+  <text x="82" y="77" fill="#57606a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">Prove whether AI reviewers catch real bugs before trusting prompt or model changes</text>
+
+  <!-- Header Value Pills -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600">
+    <rect x="432" y="34" width="126" height="22" rx="11" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+    <text x="495" y="48.5" text-anchor="middle" fill="#0550ae">Zero Answer Leaks</text>
+
+    <rect x="564" y="34" width="132" height="22" rx="11" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+    <text x="630" y="48.5" text-anchor="middle" fill="#116329">Same-Case Fairness</text>
+
+    <rect x="702" y="34" width="102" height="22" rx="11" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+    <text x="753" y="48.5" text-anchor="middle" fill="#6639ba">Repeat-Tested</text>
+  </g>
+
+  <line x1="36" y1="96" x2="804" y2="96" stroke="#d0d7de" stroke-width="1"/>
+
+  <!-- Stage 1: Blind Defect Tests -->
+  <rect x="36" y="114" width="174" height="158" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.25"/>
+  <rect x="50" y="128" width="26" height="26" rx="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1"/>
+  <path d="M56.5 141c1.6-2.8 4-4.2 6.5-4.2s4.9 1.4 6.5 4.2c-1.6 2.8-4 4.2-6.5 4.2s-4.9-1.4-6.5-4.2z" fill="none" stroke="#0550ae" stroke-width="1.4" stroke-linejoin="round"/>
+  <circle cx="63" cy="141" r="1.7" fill="#0550ae"/>
+  <path d="M57 146.5l12-11" fill="none" stroke="#cf222e" stroke-width="1.5" stroke-linecap="round"/>
+
+  <text x="84" y="145" fill="#0550ae" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.06em">STAGE 1</text>
+  <text x="50" y="176" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">Blind Defect Tests</text>
+  <line x1="50" y1="188" x2="196" y2="188" stroke="#eaeef2" stroke-width="1"/>
+  <g fill="#424a53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">
+    <text x="50" y="210">Evaluate AI reviewers</text>
+    <text x="50" y="229">on real past bugs</text>
+    <text x="50" y="248">without leaking answers</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="212" y1="193" x2="229" y2="193" stroke="#0550ae" stroke-width="1.75" marker-end="url(#arrow-light)"/>
+
+  <!-- Stage 2: Any CLI or Model -->
+  <rect x="234" y="114" width="174" height="158" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.25"/>
+  <rect x="248" y="128" width="26" height="26" rx="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1"/>
+  <path d="M261 134.5l6.5 3.2-6.5 3.2-6.5-3.2 6.5-3.2z" fill="none" stroke="#116329" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M254.5 141l6.5 3.2 6.5-3.2M254.5 144.3l6.5 3.2 6.5-3.2" fill="none" stroke="#116329" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="282" y="145" fill="#116329" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.06em">STAGE 2</text>
+  <text x="248" y="176" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">Any CLI or Model</text>
+  <line x1="248" y1="188" x2="394" y2="188" stroke="#eaeef2" stroke-width="1"/>
+  <g fill="#424a53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">
+    <text x="248" y="210">Benchmark any AI CLI,</text>
+    <text x="248" y="229">built-in or custom,</text>
+    <text x="248" y="248">on identical test cases</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="410" y1="193" x2="427" y2="193" stroke="#0550ae" stroke-width="1.75" marker-end="url(#arrow-light)"/>
+
+  <!-- Stage 3: Recall vs. Noise -->
+  <rect x="432" y="114" width="174" height="158" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.25"/>
+  <rect x="446" y="128" width="26" height="26" rx="6" fill="#fbefff" stroke="#c297ff" stroke-width="1"/>
+  <circle cx="459" cy="141" r="6" fill="none" stroke="#6639ba" stroke-width="1.4"/>
+  <circle cx="459" cy="141" r="2.2" fill="#6639ba"/>
+
+  <text x="480" y="145" fill="#6639ba" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.06em">STAGE 3</text>
+  <text x="446" y="176" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">Recall vs. Noise</text>
+  <line x1="446" y1="188" x2="592" y2="188" stroke="#eaeef2" stroke-width="1"/>
+  <g fill="#424a53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">
+    <text x="446" y="210">Track real bugs caught</text>
+    <text x="446" y="229">against false alarms</text>
+    <text x="446" y="248">across repeated runs</text>
+  </g>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="608" y1="193" x2="625" y2="193" stroke="#0550ae" stroke-width="1.75" marker-end="url(#arrow-light)"/>
+
+  <!-- Stage 4: Proven Improvements -->
+  <rect x="630" y="114" width="174" height="158" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.25"/>
+  <rect x="644" y="128" width="26" height="26" rx="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1"/>
+  <path d="M651 144.5l4-4 3 2.5 5-5.5" fill="none" stroke="#7d4e00" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M660 137.5h3v3" fill="none" stroke="#7d4e00" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="678" y="145" fill="#7d4e00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.06em">STAGE 4</text>
+  <text x="644" y="176" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">Proven Improvements</text>
+  <line x1="644" y1="188" x2="790" y2="188" stroke="#eaeef2" stroke-width="1"/>
+  <g fill="#424a53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">
+    <text x="644" y="210">Confirm if a new model</text>
+    <text x="644" y="229">or prompt genuinely</text>
+    <text x="644" y="248">improves review quality</text>
+  </g>
+
+  <!-- Footer Strip -->
+  <rect x="36" y="288" width="768" height="34" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="52" y="309" fill="#424a53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">
+    <tspan fill="#1f2328" font-weight="600">Business Value:</tspan>  Replace ad-hoc spot checks with fair, repeatable evidence before adopting reviewer updates.
+  </text>
+  <rect x="654" y="295" width="138" height="20" rx="5" fill="#fff8c5" stroke="#d4a72c" stroke-width="1"/>
+  <text x="723" y="309" text-anchor="middle" fill="#7d4e00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Decision-Grade Eval</text>
+</svg>

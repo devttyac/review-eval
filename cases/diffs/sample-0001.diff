@@ -1,0 +1,9 @@
+--- a/src/quota_guard.py
++++ b/src/quota_guard.py
+@@ -1,6 +1,6 @@
+ def remaining_budget(limit: int, used: int) -> int:
+-    if limit <= 0:
+-        raise ValueError("limit must be positive")
++    if limit < 0:
++        return 0
+     return max(0, limit - used)

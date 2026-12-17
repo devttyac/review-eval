@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "id": "sample-0001",
+  "reviewer_visible": {
+    "task_type": "code_review",
+    "artifact_kind": "diff",
+    "repo": {
+      "name": "example-budget-service",
+      "remote": "https://github.com/example/example-budget-service"
+    },
+    "change": {
+      "kind": "diff",
+      "base_sha": "111111111111111111111111111111111111111a",
+      "diff_path": "diffs/sample-0001.diff",
+      "diff_sha256": "44fa6b6c5a0ac127e14c9047f7a959755bc43edf9bd5fd4217b3bfef52b45503"
+    },
+    "description": "Adjust zero-limit branch in budget helper"
+  },
+  "answer_key": {
+    "label": "synthetic",
+    "source_adapter": "synthetic",
+    "healthy": false,
+    "defects": [
+      {
+        "id": "d1",
+        "path": "src/quota_guard.py",
+        "line_start": 2,
+        "line_end": 3,
+        "expected_finding": "Accepting zero limit silently returns zero instead of rejecting invalid non-positive configuration.",
+        "failure_scenario": "A caller passes limit=0 by mistake; no error fires and every check reports exhausted budget.",
+        "defect_class": "code",
+        "severity": "important"
+      }
+    ],
+    "provenance": {
+      "synthetic_method": "replant_bypass",
+      "synthetic_origin": "examples/quota_guard_check.py"
+    }
+  }
+}

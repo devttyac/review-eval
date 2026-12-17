@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review-eval/case.schema.json",
+  "title": "review-eval case",
+  "description": "One code review eval case. Structure only: cross-field rules (healthy vs defects, label vs adapter, required provenance, line order, leak and secret checks) are enforced by review_eval_case.py and listed in docs/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "reviewer_visible", "answer_key"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": {
+      "description": "Neutral handle shown to runners. Must not reveal the defect, the fix or whether the case is healthy.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "reviewer_visible": { "$ref": "#/$defs/reviewer_visible" },
+    "answer_key": { "$ref": "#/$defs/answer_key" }
+  },
+  "$defs": {
+    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "rel_path": {
+      "description": "Relative POSIX path. Absolute paths, '..' segments and backslashes are rejected by the validator.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[^/\\\\][^\\\\]*$"
+    },
+    "reviewer_visible": {
+      "description": "The only part of a case a runner or reviewer may see.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_type", "artifact_kind", "repo", "change"],
+      "properties": {
+        "task_type": {
+          "description": "Which kind of review the reviewer is asked to do. Non-review skill modes (such as skill_output) may be added later, each with its own adapters and scoring rules. Required: the default is documentation, not filled in by the validator.",
+          "enum": ["code_review", "security_review", "conformance_review", "document_audit", "plan_audit", "gaps_review"],
+          "default": "code_review"
+        },
+        "artifact_kind": {
+          "description": "What is under review. The validator checks it against task_type and change.kind, and uses it to decide how defects must be anchored.",
+          "enum": ["diff", "document", "plan", "config"]
+        },
+        "repo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$" },
+            "remote": {
+              "description": "Public https URL without credentials, query or fragment, or null.",
+              "type": ["string", "null"],
+              "pattern": "^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)+$"
+            }
+          }
+        },
+        "change": {
+          "oneOf": [
+            { "$ref": "#/$defs/change_git" },
+            { "$ref": "#/$defs/change_diff" },
+            { "$ref": "#/$defs/change_snapshot" }
+          ]
+        },
+        "description": {
+          "description": "Optional neutral text a reviewer would have had at the time, such as the change title.",
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "change_git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "base_sha", "head_sha"],
+      "properties": {
+        "kind": { "const": "git" },
+        "base_sha": { "$ref": "#/$defs/sha" },
+        "head_sha": { "$ref": "#/$defs/sha" }
+      }
+    },
+    "change_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "base_sha", "diff_path", "diff_sha256"],
+      "properties": {
+        "kind": { "const": "diff" },
+        "base_sha": { "$ref": "#/$defs/sha" },
+        "diff_path": {
+          "description": "Path of the stored diff, relative to the cases folder, under diffs/.",
+          "type": "string",
+          "pattern": "^diffs/[A-Za-z0-9._-]+\\.diff$"
+        },
+        "diff_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "change_snapshot": {
+      "description": "One stored version of a whole artifact (for example a document or plan as it was reviewed), not a change.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "artifact_path", "artifact_sha256"],
+      "properties": {
+        "kind": { "const": "snapshot" },
+        "artifact_path": {
+          "description": "Path of the stored artifact, relative to the cases folder, under artifacts/.",
+          "type": "string",
+          "pattern": "^artifacts/[A-Za-z0-9._-]+$"
+        },
+        "artifact_sha256": { "$ref": "#/$defs/sha256" },
+        "source_path": { "$ref": "#/$defs/rel_path" },
+        "source_sha": { "$ref": "#/$defs/sha" }
+      }
+    },
+    "answer_key": {
+      "description": "Never shown to a runner or reviewer. Used only by the scorer.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "source_adapter", "healthy", "defects", "provenance"],
+      "properties": {
+        "label": { "enum": ["techpulse", "harness", "synthetic"] },
+        "source_adapter": { "enum": ["github_pr", "git_trace", "retrospective", "synthetic"] },
+        "healthy": { "type": "boolean" },
+        "defects": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/defect" }
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      }
+    },
+    "defect": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Anchor rules by artifact_kind (enforced by the validator): diff needs line_start/line_end; document and plan need section (lines optional); config needs lines or section. line_start and line_end come as a pair.",
+      "required": ["id", "path", "expected_finding", "failure_scenario", "defect_class", "severity"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^d[0-9]{1,2}$" },
+        "path": { "$ref": "#/$defs/rel_path" },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 },
+        "section": {
+          "description": "Heading text (or key path, for config) of the section that holds the defect.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expected_finding": {
+          "description": "One line: what breaks and why.",
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 240
+        },
+        "failure_scenario": {
+          "description": "One concrete example with made-up values.",
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "defect_class": { "enum": ["code", "config", "document", "process"] },
+        "severity": { "enum": ["important", "minor"] }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fix_sha": { "$ref": "#/$defs/sha" },
+        "pr_number": { "type": "integer", "minimum": 1 },
+        "fix_pr_number": { "type": "integer", "minimum": 1 },
+        "retro_file": { "$ref": "#/$defs/rel_path" },
+        "synthetic_method": { "enum": ["replant_bypass", "remove_fix"] },
+        "synthetic_origin": {
+          "description": "Short free-text description of where the planted defect came from. Never the reviewed file's path: a stored diff always shows that path, so the leak gate would fail.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\n\\r]+$"
+        },
+        "control_for": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$" },
+        "reviewer_that_missed": {
+          "description": "The review that ran on the introducing change and missed the defect. Never shown to a reviewer.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "confidence": {
+          "description": "How sure the source is that this change introduced the defect.",
+          "enum": ["certain", "probable"]
+        },
+        "notes": { "type": "string", "maxLength": 2000 }
+      }
+    }
+  }
+}
