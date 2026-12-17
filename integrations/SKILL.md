@@ -179,16 +179,18 @@ Pass `--json` for machine-readable output.
 
 ---
 
-## Step 9: Propose Edits & Re-Run
+## Step 9: Propose Edits & Offer Next Step
 
 Based strictly on the visible diagnosis:
 1. **Prefer deterministic checks first:** If a missed defect class can be caught by a linter, type checker, or static rule, recommend adding that deterministic check instead of bloating the prompt.
-2. **Edit prompt rules generally:** Create a new versioned file (`prompts/<task_type>-v2.md`) with generalizable rubric rules, deduplication guidance, or evidence/severity bars — never mention case IDs, filenames, or specific symptoms from the eval set.
-3. **Re-run** Step 5 (`run`) and Step 6 (`judge`) with the exact same manifest, model, tool, repeats, and judge, changing only `--instructions-file`.
+2. **Edit prompt rules generally:** Draft a new versioned file (`prompts/<task_type>-v2.md`) with generalizable rubric rules, deduplication guidance, or evidence/severity bars — never mention case IDs, filenames, or specific symptoms from the eval set.
+3. **Offer two explicit choices** (waiting for user approval before editing files or running live calls):
+   - **(a) Apply improvements only:** Write the approved lint/hook or prompt edits without running a live evaluation yet.
+   - **(b) Apply improvements + run a measurement A/B run:** Write the approved edits, preview the Step 4 cost/spend cap, and execute Step 5 (`run`) -> Step 6 (`judge`) -> Step 10 (`compare --axis prompt`) with the exact same manifest, model, tool, repeats, and judge (changing only `--instructions-file`).
 
 ---
 
-## Step 10: Compare & Adopt Only If Verified (`compare`)
+## Step 10: Compare, Report Gains & Adopt Only If Verified (`compare`)
 
 Run the axis-aware comparator:
 
@@ -204,7 +206,25 @@ Other supported axes:
 - `--axis drift` (default): Strict full parity for longitudinal model/tool drift checks.
 - `--axis model`: Allows `model_version` / `tool_name` / `tool_version` to differ while keeping `instructions_sha256`, `set_sha256`, `task_type`, `repeats`, and `judge` fixed.
 
-**Adoption gate:** Promote the new prompt or model only when:
+### Mandatory 3-Part Gains & Statistics Report
+
+After any measurement A/B run, always present a 3-part **Gains & Statistics Report**:
+
+1. **Plain-English Gains Summary + `KEEP` / `REVERT` verdict:** Lead with the outcome in everyday language — clear `KEEP` or `REVERT` recommendation, previously missed bugs now caught, percentage clutter/noise reduction, and whether secret held-out accuracy held steady.
+2. **Before-vs-After Statistics Table:** Side-by-side baseline vs. tuned table covering:
+   - **Visible recall**
+   - **Held-out recall (aggregate only)**
+   - **Duplicates delta**
+   - **Extras delta**
+   - **Paired per-case flips**
+   - **Runtime / quota cost**
+3. **How to Interpret These Stats (Reader's Guide):** Include brief plain-English guidance so any reader can verify the verdict:
+   - **Visible vs. held-out recall (overfitting guard):** Visible recall measures gains on cases you inspected; held-out recall is the blind check. If visible rises while held-out drops, the prompt memorized examples instead of generalizing.
+   - **Duplicates vs. genuine secondary extras:** Duplicates are repeated reports of the same defect (pure clutter to cut). Extras mix false-positive noise with genuine secondary bugs outside the original answer key (separate real secondary bugs from noise rather than blindly penalizing them).
+   - **Repeat consistency (`stdev`):** Standard deviation across `N >= 3` repeats measures reliability; a delta counts as real signal only when paired flips exceed `max(stdev, 1 case flip)`.
+   - **`±line_window` proximity artifacts:** Deterministic matching pairs a finding to ground truth within `±line_window` lines of the anchor; a real finding slightly outside that window can look like both a miss and an extra until the cross-family judge resolves it or line anchoring improves.
+
+**Adoption gate (`KEEP` vs. `REVERT`):** Recommend `KEEP` only when:
 1. Visible recall improves (or holds steady while noise drops) beyond repeat variance.
 2. `heldout_delta` shows no regression in held-out recall or noise.
 3. Both runs completed with zero failed cells.
