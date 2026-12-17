@@ -15,7 +15,7 @@
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#quick-start)
 [![Security Policy](https://img.shields.io/badge/security-defense--in--depth-informational.svg)](SECURITY.md)
 
-[Demo](#above-the-fold-demo) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Workflow](#closed-loop-diagnose-tune-and-compare) · [Contributing](#contributing)
+[Demo](#above-the-fold-demo) · [Quick Start](#quick-start) · [Agent Skill](#drop-in-agent-skill) · [Walkthrough](#5-step-end-to-end-walkthrough) · [Architecture](#architecture) · [Contributing](#contributing)
 
 </div>
 
@@ -27,7 +27,7 @@
 
 *Reproducible via [Charmbracelet VHS](https://github.com/charmbracelet/vhs): `vhs assets/demo.tape` (script in [`assets/demo.tape`](assets/demo.tape)).*
 
-> Caption: Validating the bundled sample case and running the 116-test offline suite with zero third-party dependencies.
+> Caption: Validating the bundled sample case and running the offline unit test suite with zero third-party dependencies.
 
 ---
 
@@ -41,38 +41,162 @@ Teams routinely upgrade reviewer prompts, models, or CLI agents without measurin
 
 | Feature | What It Does | Why It Matters |
 |---|---|---|
-| **Any CLI, Any Model** | Ships calibrated adapters for `agy` (`1.5.31`) and `codex-cli` (`0.177.4`), a `CustomCLIAdapter` (`--tool custom`) for any local or API CLI, plus mock and manual modes. | Benchmarks and compares prompts or models across vendors without locking you into one harness. |
-| **Any Reviewer Type** | Evaluates any user-defined `task_type` slug (`^[a-z][a-z0-9_-]{1,63}$`, e.g. `code_review`, `security_review`, `sql_review`, `doc_review`, `pr_review`) over `diff`, `config`, `document`, or `plan` artifacts. | Adapts to any team's code, SQL, security, or document review rubrics in one schema (`1.0`). |
-| **Blind, Isolated Execution** | Exports read-only (`0444`/`0555`) workspaces, strips repo metadata and agent instructions, and runs pre-run leak gates before invoking any subprocess. | Prevents reviewers from reading answer keys, git history, or hidden hints. |
-| **Deterministic-First, Cross-Family Judging** | Matches findings by path, line window, or section overlap first, then routes remaining findings to an enum-only (`matched` / `not_matched`) cross-family judge. | Cuts judging cost and blocks self-grading bias from the same model family. |
-| **Closed-Loop Tuning & Held-Out Guardrails** | Splits manifests into visible and 25%–40% held-out cases, writes immutable `0444` run records, and compares paired repeats (`N >= 3`). | Lets you diagnose visible misses and tune prompts without overfitting to the test set. |
-| **Zero-Dependency Security** | Runs on pure Python 3.12 (`python3 -I -B`) with `shell=False`, scrubbed environment allowlists, nonce spotlighting, spend caps, and circuit breakers. | Minimizes supply-chain risk and contains prompt injection from untrusted diffs or documents. |
+| **Turnkey CLI + Program Pack** | Single `review_eval.py` entrypoint (`doctor`, `init`, `add-case`, `build-manifest`, `run`, `judge`, `report`, `diagnose`, `compare`) over standalone `src/` and `backfill/` scripts. | Start in 60 seconds while keeping every stage scriptable in CI. |
+| **Drop-In Agent Skill** | Ships [`integrations/SKILL.md`](integrations/SKILL.md) for Claude Code, Codex, Antigravity, Cursor, and `AGENTS.md` agents. | Lets your agent verify setup, flag missing dependencies, and run the eval loop safely. |
+| **Any CLI, Any Model** | Calibrated adapters for `agy` (`1.5.31`) and `codex-cli` (`0.177.4`), `CustomCLIAdapter` (`--tool custom`) for any CLI, plus mock and manual modes. | Benchmarks prompts or models across vendors with no harness lock-in. |
+| **Any Reviewer Type** | Evaluates any `task_type` slug (`^[a-z][a-z0-9_-]{1,63}$`, e.g. `code_review`, `security_review`, `sql_review`, `doc_review`) over `diff`, `config`, `document`, or `plan` artifacts. | Fits any code, SQL, security, or document review rubric in one schema (`1.0`). |
+| **Blind, Isolated Execution** | Exports read-only (`0444`/`0555`) workspaces, strips `.git` and agent configs, and runs pre-run leak gates. | Blocks reviewers from reading answer keys, git history, or hidden hints. |
+| **Deterministic-First, Cross-Family Judging** | Matches by path, line window, or section overlap first; routes ambiguous findings to an enum-only (`matched`/`not_matched`) cross-family judge. | Cuts judging cost and eliminates same-family self-grading bias. |
+| **Held-Out Isolation & Axis Compare** | Enforces 25%–40% held-out splits, restricts `diagnose` to visible cases, writes `0444` runs, and compares via `--axis prompt`, `model`, or `drift`. | Diagnose visible misses and tune prompts without overfitting. |
+| **Zero-Dependency Security** | Pure Python 3.12+ (`python3 -I -B`) with `shell=False`, scrubbed env allowlists, symlink/path guards, nonce spotlighting, and spend caps. | Minimizes supply-chain risk and contains prompt injection. |
 
 ---
 
 ## Quick Start
 
-Requires Python 3.12 with no external packages. Verify the harness in three steps:
+Requires Python 3.12+ with zero third-party packages. Go from clone to your first isolated run in three commands:
 
 ```bash
-# 1. Validate the bundled sample case and diff hash
-python3 -I -B src/review_eval_case.py --cases-root cases cases/sample-0001.json
+# 1. Clone the repository
+git clone https://github.com/devttyac/review-eval.git && cd review-eval
 
-# 2. Run the full offline unit test suite
-python3 -I -B -m unittest discover -s tests -p "test_*.py" -v
+# 2. Check prerequisites and scaffold an eval workspace (scans ../my-app for candidate bug-fix commits)
+python3 -I -B review_eval.py doctor && \
+  python3 -I -B review_eval.py init --target ../my-app-eval --repo-dir ../my-app
 
-# 3. Execute a 3-repeat offline mock benchmark
-python3 -I -B src/review_eval_runner.py --tool mock --cases-dir cases --staging-dir staging --case cases/sample-0001.json --repeats 3
+# 3. Run a 3-repeat blind benchmark (offline mock shown; swap --tool mock for codex, agy, or custom)
+python3 -I -B review_eval.py run \
+  --tool mock \
+  --cases-dir ../my-app-eval/cases \
+  --manifest ../my-app-eval/manifests/code-review-starter-v1.json \
+  --staging-dir ../my-app-eval/staging \
+  --repeats 3
 ```
 
-Expected output from steps 1 and 2:
+Expected output from `doctor`:
 
 ```text
-OK cases/sample-0001.json
-Ran 116 tests in 1.1s — OK
+review-eval doctor: OK
+  Python: OK (3.12+, requires >=3.12)
+  git:    OK (git version ...)
+  Reviewer CLIs:
+    - codex: OK (codex-cli 0.177.4)
+    - agy: OK (1.5.31+)
+    - claude: not found
 ```
 
-Step 3 writes a resumable staging record under `staging/` ready for `src/review_eval_judge.py`. To plug in your own reviewer CLI immediately, switch `--tool mock` to `--tool custom --custom-cmd-json '["my-reviewer-cli", "--json"]'`.
+Step 2 creates `cases/`, `manifests/`, `staging/`, `runs/`, `prompts/code_review-v1.md`, a synthetic starter case (`sample-0001.json`), and a starter manifest. Step 3 writes a resumable staging record under `../my-app-eval/staging/` ready for `review_eval.py judge`. To benchmark your own reviewer CLI immediately, replace `--tool mock` with `--tool custom --custom-cmd-json '["my-reviewer-cli", "--json"]'`.
+
+---
+
+## Drop-In Agent Skill
+
+Let your coding agent run the full eval loop. [`integrations/SKILL.md`](integrations/SKILL.md) instructs the agent to run `review_eval.py doctor` first, guide missing prerequisites, confirm spend caps before live calls, enforce held-out isolation, and gate prompt promotions.
+
+Install during `init` with `--install-skill <target>` (or copy [`integrations/SKILL.md`](integrations/SKILL.md) directly):
+
+```bash
+python3 -I -B review_eval.py init --target ../my-app-eval --install-skill claude
+```
+
+| Agent / Harness | `--install-skill` | Installed Path (inside `--target`) |
+|---|---|---|
+| **Claude Code / Antigravity** | `claude` | `.claude/skills/review-eval/SKILL.md` |
+| **Codex CLI** | `codex` | `.codex/skills/review-eval/SKILL.md` |
+| **Cursor** | `cursor` | `.cursor/skills/review-eval/SKILL.md` |
+| **Other (`AGENTS.md`)** | `generic` | `REVIEW_EVAL_SKILL.md` |
+
+Then prompt your agent: *"Run the `review-eval` skill on `../my-app-eval`."*
+
+---
+
+## 5-Step End-to-End Walkthrough
+
+Without a repeatable eval loop, teams tweak AI reviewer prompts by gut feel—fixing one missed bug often breaks recall elsewhere or floods PRs with false alarms. Turning every slipped production bug into a permanent regression case lets you test each prompt edit, linter rule, or model upgrade against real past misses, healthy controls, and held-out guardrails before rollout, compounding review quality over time instead of oscillating.
+
+Full methodology in [docs/diagnose-and-tune.md](docs/diagnose-and-tune.md):
+
+```bash
+# Step 1: Initialize a workspace and ingest real regression cases + healthy controls
+python3 -I -B review_eval.py init --target ../my-app-eval --repo-dir ../my-app --task-type code_review
+python3 -I -B review_eval.py add-case --source git_trace --spec spec.json --cases-dir ../my-app-eval/cases --repo-dir ../my-app
+
+# Step 2: Freeze a versioned manifest with a deterministic 30% held-out split
+python3 -I -B review_eval.py build-manifest \
+  --cases-dir ../my-app-eval/cases \
+  --set-id my-app-code-review \
+  --version 1 \
+  --out ../my-app-eval/manifests/my-app-code-review-v1.json \
+  --heldout-ratio 0.30 \
+  --seed 0
+
+# Step 3: Run blind isolated reviews across 3+ repeats
+python3 -I -B review_eval.py run \
+  --tool codex --model gpt-5 \
+  --cases-dir ../my-app-eval/cases \
+  --manifest ../my-app-eval/manifests/my-app-code-review-v1.json \
+  --staging-dir ../my-app-eval/staging \
+  --instructions-file ../my-app-eval/prompts/code_review-v1.md \
+  --repeats 3 --cap 60 --timeout 180
+
+# Step 4: Score with a cross-family judge and inspect split recall/noise
+python3 -I -B review_eval.py judge \
+  --staging ../my-app-eval/staging/<run_v1>.staging.json \
+  --manifest ../my-app-eval/manifests/my-app-code-review-v1.json \
+  --cases-dir ../my-app-eval/cases \
+  --runs-dir ../my-app-eval/runs \
+  --judge-tool custom --custom-cmd-json '["my-judge-cli", "--json"]' \
+  --judge-model mistral-large --timeout 180
+
+python3 -I -B review_eval.py report ../my-app-eval/runs/<run_v1>.json \
+  --cases-dir ../my-app-eval/cases \
+  --manifest ../my-app-eval/manifests/my-app-code-review-v1.json
+
+# Step 5: Diagnose visible misses only, tune linter or prompts/code_review-v2.md, re-run, and compare
+python3 -I -B review_eval.py diagnose ../my-app-eval/runs/<run_v1>.json \
+  --cases-dir ../my-app-eval/cases \
+  --manifest ../my-app-eval/manifests/my-app-code-review-v1.json
+
+# After editing prompts/code_review-v2.md and running + judging <run_v2>:
+python3 -I -B review_eval.py compare \
+  ../my-app-eval/runs/<run_v1>.json \
+  ../my-app-eval/runs/<run_v2>.json \
+  --axis prompt
+```
+
+Example `diagnose` output (held-out case IDs, paths, and findings are never exposed):
+
+```markdown
+# Run Diagnosis: `run-2026-04-12-v1`
+
+- **Set:** `my-app-code-review` (`code_review`, 3 repeats, 14 visible cases)
+- **Visible totals:** recall `0.714` (stdev `0.041`), noise `0.190` (stdev `0.025`)
+- **Held-out aggregate (isolated — never inspected per case):** 6 cases, recall `0.667`, noise `0.167`
+
+## 1. Missed Visible Defects
+
+- **case-0007** (def-1, `high`, `always_missed`, caught 0/3): `auth/session.py:42` — Missing constant-time token comparison
+
+## 2. Duplicate Clusters (by Case)
+
+None.
+
+## 3. Extra Findings (by Case)
+
+- **case-0012** (healthy control, 2 extra finding(s)):
+  - repeat 1 `api/health.py:18`: Style nit on log message wording
+
+## 4. Next-Step Checklist
+
+- [ ] Prefer deterministic checks (linter/typecheck/static rule) before adding prompt text.
+- [ ] Draft a new versioned prompt file (e.g. `prompts/code_review-v2.md`) and re-run with identical manifest, model, repeats, and judge.
+- [ ] Run `compare --axis prompt` and promote only if visible metrics improve and `heldout_delta` does not regress.
+```
+
+**Controlled comparison axes (`compare --axis`):**
+- `--axis prompt`: Allows `instructions_sha256` to differ while enforcing parity on `model_version`, `tool_name`, `tool_version`, `set_sha256`, `task_type`, `repeats`, and `judge`.
+- `--axis model`: Allows `model_version`, `tool_name`, and `tool_version` to differ while holding `instructions_sha256`, `set_sha256`, `task_type`, `repeats`, and `judge` fixed.
+- `--axis drift` (default): Enforces full identity parity for longitudinal regression checks on the same prompt and model.
 
 ---
 
@@ -90,10 +214,10 @@ graph LR
 
 *Closed-loop evaluation pipeline: blind read-only execution feeds cross-family judging and immutable `0444` run records, while `Diagnose & Tune` inspects visible misses only and re-tests against held-out cases.*
 
-1. **Case & Manifest Validation (`src/review_eval_case.py`, `src/review_eval_records.py`):** Splits each case into `reviewer_visible` artifacts and a hidden `answer_key`, enforces JSON schemas (`src/*.schema.json`), scans for secrets, and locks `set_sha256` with 25%–40% held-out cases once a set reaches 20 bugs.
-2. **Isolated Blind Execution (`src/review_eval_runner.py`, `src/review_eval_adapters.py`):** Exports a symlink-free `0444`/`0555` workspace, strips `.git` and agent configs, runs a pre-run leak gate, and invokes any CLI (`shell=False`, scrubbed env, bounded `--timeout`) across `>= 3` repeats under circuit-breaker and spend caps.
-3. **Deterministic-First & Cross-Family Judging (`src/review_eval_judge.py`):** Resolves clear matches deterministically (`±line_window` or section overlap), sends ambiguous findings to a cross-family enum-only judge with nonce spotlighting, deduplicates findings, and writes immutable `0444` runs to `runs/<run_id>.json`.
-4. **Report, Diagnose, Tune & Compare (`src/review_eval_records.py`):** Separates `public_pr` from `non_public` cases to expose training-data contamination, and compares paired runs so only verified gains ship.
+1. **Cases & Manifests (`src/review_eval_case.py`, `src/review_eval_records.py`):** Separates `reviewer_visible` artifacts from hidden `answer_key` data, validates schemas (`src/*.schema.json`), scans for secrets, and locks `set_sha256` with 25%–40% held-out cases (`>= 20` bugs).
+2. **Blind Runner (`src/review_eval_runner.py`, `src/review_eval_adapters.py`):** Exports a symlink-free `0444`/`0555` workspace, strips `.git` and agent configs, runs a pre-run leak gate, and invokes any CLI (`shell=False`, scrubbed env, bounded `--timeout`) across `>= 3` repeats under spend caps.
+3. **Cross-Family Judge (`src/review_eval_judge.py`):** Matches deterministically first (`±line_window` or section overlap), sends ambiguous findings to a cross-family enum-only judge with nonce spotlighting, and writes immutable `0444` runs to `runs/<run_id>.json`.
+4. **Report, Diagnose & Compare (`src/review_eval_records.py`):** Splits `public_pr` vs `non_public` cases, restricts `diagnose` to visible cases only, and runs axis-aware paired comparisons with aggregate-only `heldout_delta`.
 
 ### Any Reviewer Type
 
@@ -109,7 +233,9 @@ Define any `task_type` slug matching `^[a-z][a-z0-9_-]{1,63}$` (2–64 chars) ov
 | `<custom_slug>` | `diff`, `config`, `document`, `plan` | Any domain-specific reviewer rubric |
 
 <details>
-<summary>CLI reference, CustomCLIAdapter flags, and backfill scripts</summary>
+<summary>Standalone Program Pack (src/ and backfill/) for custom pipelines and CI</summary>
+
+Every underlying script remains directly runnable without `review_eval.py`:
 
 #### 1. Validate cases (`src/review_eval_case.py`)
 ```bash
@@ -143,20 +269,24 @@ Exit codes: `0` valid, `1` schema/integrity error, `2` usage or I/O error.
 | `--timeout SEC` | `120` | Per-call judge timeout (`10..1800`) |
 | `--judge-instructions-file FILE` | none | Custom judge prompt template |
 
-#### 4. Records, reports, and comparison (`src/review_eval_records.py`)
+#### 4. Records, manifests, diagnosis, reports, and comparison (`src/review_eval_records.py`)
 ```bash
 python3 -I -B src/review_eval_records.py manifest FILE [--cases-dir DIR]
+python3 -I -B src/review_eval_records.py build-manifest --cases-dir DIR --set-id ID --version N --out FILE [--heldout-ratio 0.30] [--seed 0]
 python3 -I -B src/review_eval_records.py run FILE [--manifest FILE --cases-dir DIR]
 python3 -I -B src/review_eval_records.py report RUN.json --cases-dir DIR [--manifest FILE]
-python3 -I -B src/review_eval_records.py compare RUN_A.json RUN_B.json
+python3 -I -B src/review_eval_records.py diagnose RUN.json --cases-dir DIR [--manifest FILE] [--json]
+python3 -I -B src/review_eval_records.py compare RUN_A.json RUN_B.json [--axis {drift,prompt,model}]
 ```
 
 #### 5. Backfill ingestion (`backfill/`)
 All four scripts (`ingest_github_pr.py`, `ingest_synthetic.py`, `ingest_retrospective.py`, `ingest_git_trace.py`) share a non-destructive `--spec` / `--cases-dir` interface:
 ```bash
 python3 -I -B backfill/ingest_github_pr.py --spec SPEC.json --cases-dir cases [--diff FILE] [--dry-run] [--overwrite]
+python3 -I -B backfill/ingest_synthetic.py --spec SPEC.json --cases-dir cases [--diff FILE] [--dry-run] [--overwrite]
+python3 -I -B backfill/ingest_retrospective.py --spec SPEC.json --cases-dir cases [--artifact FILE] [--dry-run] [--overwrite]
+python3 -I -B backfill/ingest_git_trace.py --spec SPEC.json --cases-dir cases --repo-dir DIR [--dry-run] [--overwrite]
 ```
-Script-specific source flags: `--diff FILE` on `ingest_github_pr.py` and `ingest_synthetic.py`, `--artifact FILE` on `ingest_retrospective.py`, and `--repo-dir DIR` on `ingest_git_trace.py`.
 
 </details>
 
@@ -172,48 +302,12 @@ Script-specific source flags: `--diff FILE` on `ingest_github_pr.py` and `ingest
 
 ---
 
-## Closed-Loop Diagnose, Tune, and Compare
-
-Without a repeatable eval loop, teams tweak AI reviewer prompts by gut feel—fixing one missed bug often breaks recall elsewhere or floods PRs with false alarms. Turning every slipped production bug into a permanent regression case lets you prove each prompt edit or model upgrade against real past misses, clean controls, and held-out guardrails before rollout, compounding review quality over time instead of oscillating.
-
-`review-eval` runs this loop in four stages (full guide in [docs/diagnose-and-tune.md](docs/diagnose-and-tune.md)):
-
-1. **Baseline:** Lock an immutable `0444` baseline over real past misses and clean cases (`N >= 3` repeats).
-2. **Diagnose:** Inspect visible misses, duplicate splits, and noise clusters **only**—leaving held-out cases untouched to prevent overfitting.
-3. **Tune:** Route each gap to the right lever: a deterministic linter or hook for syntax traps, or a targeted prompt/rule edit in your reviewer instructions.
-4. **Verify:** Re-run on the same model and promote only if visible recall/noise improves and `heldout_totals` does not regress.
-
-> **In practice:** On day 1, a team freezes 20 past PR bugs and 10 clean diffs, locks a baseline, and trims two noisy prompt rules triggering false alarms. Months later, when a race condition slips into production, they add that diff as a permanent case, tune the rubric (or add a linter check), and ship only after it passes with zero regression on held-out totals.
-
-```bash
-# 1. Run baseline with any CLI adapter (example: custom CLI)
-python3 -I -B src/review_eval_runner.py --tool custom --custom-cmd-json '["my-reviewer-cli", "--json"]' --model deepseek-r1 --cases-dir cases --staging-dir staging --manifest manifests/code-review-v1.json --instructions-file prompts/code-review-v1.md --timeout 180
-
-# 2. Score with a cross-family judge
-python3 -I -B src/review_eval_judge.py --staging staging/<run_id>.staging.json --manifest manifests/code-review-v1.json --cases-dir cases --runs-dir runs --judge-tool custom --custom-cmd-json '["my-judge-cli", "--json"]' --judge-model mistral-large --timeout 180
-
-# 3. Diagnose visible misses (splits public_pr vs non_public)
-python3 -I -B src/review_eval_records.py report runs/<run_id>.json --cases-dir cases --manifest manifests/code-review-v1.json
-
-# 4. Tune prompts/code-review-v2.md, re-run & judge, then inspect visible + heldout_totals delta
-python3 -I -B src/review_eval_records.py report runs/<run_v2>.json --cases-dir cases --manifest manifests/code-review-v1.json
-
-# Optional: paired drift/regression check across two identical-configuration runs
-python3 -I -B src/review_eval_records.py compare runs/<run_a>.json runs/<run_b>.json
-```
-
-**Promotion & comparison gates:**
-- **Prompt/model tuning (`report`):** Promote a tuned prompt (`prompts/code-review-v2.md`) or new model only when visible recall improves without a false-alarm spike and aggregate `heldout_totals` does not regress.
-- **Identical-configuration regression check (`compare`):** Enforces `N >= 3` repeats, zero failed cells, and identical identity metadata (`model_version`, `tool_name`, `tool_version`, `instructions_sha256`, `set_sha256`, `task_type`, `judge`), marks manifests with fewer than 20 bug cases as `insufficient power`, and evaluates paired visible case flips against `max(repeat_spread, 1 case flip)`.
-
----
-
 ## FAQ
 
 <details>
 <summary>How does review-eval prevent prompt overfitting?</summary>
 
-Once a manifest contains at least 20 bug cases, `src/review_eval_records.py` requires 25%–40% of them to be marked held-out. Run records publish only aggregate `heldout_totals`—never per-case IDs or findings—so you diagnose failures strictly on visible cases while checking held-out totals for regressions.
+Once a manifest contains at least 20 bug cases, `build-manifest` and `src/review_eval_records.py` require 25%–40% of them to be marked held-out. Run records publish only aggregate `heldout_totals`, `diagnose` strips all held-out cases with a post-serialization canary check, and `compare` reports aggregate-only `heldout_delta` so you diagnose failures strictly on visible cases while checking held-out totals for regressions.
 
 </details>
 
@@ -236,8 +330,8 @@ See [docs/README.md](docs/README.md) for the schema reference, [docs/design-cond
 ## Contributing
 
 1. Fork the repository and create a feature branch (`git checkout -b feat/your-change`).
-2. Validate the sample case and run the full test suite:
-   `python3 -I -B src/review_eval_case.py --cases-root cases cases/sample-0001.json && python3 -I -B -m unittest discover -s tests -p "test_*.py" -v`
+2. Validate the sample case and run the full offline test suite (129 tests):
+   `python3 -I -B review_eval.py validate-case --cases-root cases cases/sample-0001.json && python3 -I -B -m unittest discover -s tests -p "test_*.py" -v`
 3. Open a pull request describing the change, rationale, and observed test output.
 
 ## License
