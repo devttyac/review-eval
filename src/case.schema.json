@@ -33,12 +33,15 @@
       "required": ["task_type", "artifact_kind", "repo", "change"],
       "properties": {
         "task_type": {
-          "description": "Which kind of review the reviewer is asked to do. Non-review skill modes (such as skill_output) may be added later, each with its own adapters and scoring rules. Required: the default is documentation, not filled in by the validator.",
-          "enum": ["code_review", "security_review", "conformance_review", "document_audit", "plan_audit", "gaps_review"],
+          "description": "User-defined slug naming the kind of review the reviewer is asked to do (for example code_review, security_review, sql_review, doc_review, or pr_review). Required: the default is documentation, not filled in by the validator.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{1,63}$",
+          "minLength": 2,
+          "maxLength": 64,
           "default": "code_review"
         },
         "artifact_kind": {
-          "description": "What is under review. The validator checks it against task_type and change.kind, and uses it to decide how defects must be anchored.",
+          "description": "What is under review. The validator checks it against change.kind, and uses it to decide how defects must be anchored.",
           "enum": ["diff", "document", "plan", "config"]
         },
         "repo": {

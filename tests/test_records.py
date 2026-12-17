@@ -175,7 +175,10 @@ RUN_INVALID = [
     ("wrong schema version", _set(("schema_version",), "0.9"), "schema_version"),
     ("bad run id", _set(("run_id",), "run-1"), "run_id"),
     ("missing model version", _del(("reviewer", "model_version")), "missing required field 'model_version'"),
-    ("unknown task type", _set(("task_type",), "style_review"), "task_type"),
+    ("invalid task type spaces", _set(("task_type",), "Bad Case"), "task_type"),
+    ("invalid task type traversal", _set(("task_type",), "../x"), "task_type"),
+    ("invalid task type too short", _set(("task_type",), "a"), "task_type"),
+    ("invalid task type trailing newline", _set(("task_type",), "sql_review\n"), "task_type"),
     ("short instructions hash", _set(("instructions_sha256",), "abc"), "instructions_sha256"),
     ("repeats zero", _set(("repeats",), 0), "repeats"),
     ("repeats two rejected", _set(("repeats",), 2), "repeats"),
@@ -295,6 +298,12 @@ class RunFormat(unittest.TestCase):
             with self.subTest(case=name):
                 errs = rr.run_errors(mutate(make_run(), fn))
                 self.assertTrue(any(expect in e for e in errs), f"{name}: {errs}")
+
+    def test_custom_task_type_slugs_in_run_records(self):
+        for slug in ("sql_review", "pr-review", "api_design"):
+            with self.subTest(slug=slug):
+                r = mutate(make_run(), _set(("task_type",), slug))
+                self.assertEqual(rr.run_errors(r), [])
 
     def test_run_must_match_its_set(self):
         cases = cases_by_id()

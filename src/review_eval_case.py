@@ -55,15 +55,8 @@ SECRET_PATTERNS = [
 
 MIN_SHA_PREFIX = 7  # a fix SHA prefix this long in visible text counts as a leak
 
-# Which artifact kinds each review type may be given. Documented in docs/README.md.
-TASK_ARTIFACT_KINDS = {
-    "code_review": {"diff", "config"},
-    "security_review": {"diff", "document", "plan", "config"},
-    "conformance_review": {"diff", "document", "plan"},
-    "document_audit": {"document", "plan"},
-    "plan_audit": {"plan"},
-    "gaps_review": {"document", "plan"},
-}
+# Open user-defined reviewer slug (lowercase ASCII, 2-64 chars).
+TASK_TYPE_RE = re.compile(r"^[a-z][a-z0-9_-]{1,63}$")
 
 # Which change kinds can carry each artifact kind: a diff is always a change,
 # a whole document or plan can be a change or one stored snapshot.
@@ -250,11 +243,13 @@ def semantic_errors(case: dict) -> list[str]:
     if change["kind"] == "git" and change["base_sha"] == change["head_sha"]:
         errors.append("case.reviewer_visible.change: base_sha and head_sha are the same commit")
 
-    # Review type, artifact kind and change kind must fit together.
+    # Task type slug and artifact/change kind must be valid and fit together.
     task, artifact = visible["task_type"], visible["artifact_kind"]
-    if artifact not in TASK_ARTIFACT_KINDS[task]:
-        errors.append(f"case.reviewer_visible.artifact_kind: a {task} case cannot review a '{artifact}' "
-                      f"(allowed: {sorted(TASK_ARTIFACT_KINDS[task])})")
+    if not isinstance(task, str) or TASK_TYPE_RE.fullmatch(task) is None:
+        errors.append(
+            f"case.reviewer_visible.task_type: invalid task_type slug {task!r} "
+            "(must match ^[a-z][a-z0-9_-]{1,63}$)"
+        )
     if change["kind"] not in ARTIFACT_CHANGE_KINDS[artifact]:
         errors.append(f"case.reviewer_visible.change.kind: a '{artifact}' artifact cannot be given as a '{change['kind']}'")
 

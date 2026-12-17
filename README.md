@@ -27,13 +27,13 @@
 
 *Reproducible via [Charmbracelet VHS](https://github.com/charmbracelet/vhs): `vhs assets/demo.tape` (script in [`assets/demo.tape`](assets/demo.tape)).*
 
-> Caption: Validating the bundled sample defect case and running the 114-test offline verification suite with zero third-party dependencies.
+> Caption: Validating the bundled sample case and running the 116-test offline suite with zero third-party dependencies.
 
 ---
 
 ## Why review-eval?
 
-Teams routinely upgrade reviewer prompts, swap underlying models, or adopt new CLI agents without measuring whether real bug detection improved or false alarms spiked. `review-eval` removes guesswork by running any reviewer CLI against frozen, answer-keyed cases inside an isolated read-only workspace. It pairs deterministic matching with cross-family judging and held-out sets so you promote only statistically verified gains across six review domains.
+Teams routinely upgrade reviewer prompts, models, or CLI agents without measuring whether real bug detection improved or false alarms spiked. `review-eval` removes guesswork by running any reviewer CLI against frozen, answer-keyed cases in an isolated read-only workspace, pairing deterministic matching with cross-family judging and held-out sets to prove gains across any review domain.
 
 ---
 
@@ -42,7 +42,7 @@ Teams routinely upgrade reviewer prompts, swap underlying models, or adopt new C
 | Feature | What It Does | Why It Matters |
 |---|---|---|
 | **Any CLI, Any Model** | Ships calibrated adapters for `agy` (`1.5.31`) and `codex-cli` (`0.177.4`), a `CustomCLIAdapter` (`--tool custom`) for any local or API CLI, plus mock and manual modes. | Benchmarks and compares prompts or models across vendors without locking you into one harness. |
-| **Six Reviewer Types** | Evaluates `code_review`, `security_review`, `conformance_review`, `document_audit`, `plan_audit`, and `gaps_review` over `git`, `diff`, or `snapshot` artifacts. | Covers code diffs, configs, architecture plans, and audit documents in one schema (`1.0`). |
+| **Any Reviewer Type** | Evaluates any user-defined `task_type` slug (`^[a-z][a-z0-9_-]{1,63}$`, e.g. `code_review`, `security_review`, `sql_review`, `doc_review`, `pr_review`) over `diff`, `config`, `document`, or `plan` artifacts. | Adapts to any team's code, SQL, security, or document review rubrics in one schema (`1.0`). |
 | **Blind, Isolated Execution** | Exports read-only (`0444`/`0555`) workspaces, strips repo metadata and agent instructions, and runs pre-run leak gates before invoking any subprocess. | Prevents reviewers from reading answer keys, git history, or hidden hints. |
 | **Deterministic-First, Cross-Family Judging** | Matches findings by path, line window, or section overlap first, then routes remaining findings to an enum-only (`matched` / `not_matched`) cross-family judge. | Cuts judging cost and blocks self-grading bias from the same model family. |
 | **Closed-Loop Tuning & Held-Out Guardrails** | Splits manifests into visible and 25%–40% held-out cases, writes immutable `0444` run records, and compares paired repeats (`N >= 3`). | Lets you diagnose visible misses and tune prompts without overfitting to the test set. |
@@ -69,7 +69,7 @@ Expected output from steps 1 and 2:
 
 ```text
 OK cases/sample-0001.json
-Ran 114 tests in 1.1s — OK
+Ran 116 tests in 1.1s — OK
 ```
 
 Step 3 writes a resumable staging record under `staging/` ready for `src/review_eval_judge.py`. To plug in your own reviewer CLI immediately, switch `--tool mock` to `--tool custom --custom-cmd-json '["my-reviewer-cli", "--json"]'`.
@@ -90,21 +90,23 @@ graph LR
 
 *Closed-loop evaluation pipeline: blind read-only execution feeds cross-family judging and immutable `0444` run records, while `Diagnose & Tune` inspects visible misses only and re-tests against held-out cases.*
 
-1. **Case & Manifest Validation (`src/review_eval_case.py`, `src/review_eval_records.py`):** Splits each case into `reviewer_visible` artifacts and a hidden `answer_key`, enforces JSON schemas (`src/*.schema.json`), scans for secrets, and locks the manifest `set_sha256` with a 25%–40% held-out ratio once a set reaches 20 bug cases.
-2. **Isolated Blind Execution (`src/review_eval_runner.py`, `src/review_eval_adapters.py`):** Materializes a symlink-free `0444`/`0555` workspace from `reviewer_view()`, strips `.git` and agent config files, runs a pre-run leak gate, and invokes the configured CLI (`shell=False`, scrubbed environment, bounded `--timeout`) across `>= 3` repeats under a circuit breaker and spend cap.
-3. **Deterministic-First & Cross-Family Judging (`src/review_eval_judge.py`):** Resolves clear matches deterministically (`±line_window` or section overlap), sends ambiguous findings to an enum-only judge from a different model family using nonce-tagged spotlight delimiters, filters duplicates, and writes an immutable `0444` record to `runs/<run_id>.json`.
-4. **Report, Diagnose, Tune & Compare (`src/review_eval_records.py`):** Generates reports that separate `public_pr` from `non_public` cases to expose training-data contamination, then compares paired runs so only verified improvements are promoted.
+1. **Case & Manifest Validation (`src/review_eval_case.py`, `src/review_eval_records.py`):** Splits each case into `reviewer_visible` artifacts and a hidden `answer_key`, enforces JSON schemas (`src/*.schema.json`), scans for secrets, and locks `set_sha256` with 25%–40% held-out cases once a set reaches 20 bugs.
+2. **Isolated Blind Execution (`src/review_eval_runner.py`, `src/review_eval_adapters.py`):** Exports a symlink-free `0444`/`0555` workspace, strips `.git` and agent configs, runs a pre-run leak gate, and invokes any CLI (`shell=False`, scrubbed env, bounded `--timeout`) across `>= 3` repeats under circuit-breaker and spend caps.
+3. **Deterministic-First & Cross-Family Judging (`src/review_eval_judge.py`):** Resolves clear matches deterministically (`±line_window` or section overlap), sends ambiguous findings to a cross-family enum-only judge with nonce spotlighting, deduplicates findings, and writes immutable `0444` runs to `runs/<run_id>.json`.
+4. **Report, Diagnose, Tune & Compare (`src/review_eval_records.py`):** Separates `public_pr` from `non_public` cases to expose training-data contamination, and compares paired runs so only verified gains ship.
 
-### Supported Reviewer Types
+### Any Reviewer Type
 
-| Task Type (`task_type`) | Supported Artifact Kinds | Primary Use |
+Define any `task_type` slug matching `^[a-z][a-z0-9_-]{1,63}$` (2–64 chars) over any `artifact_kind` (`diff`, `config`, `document`, or `plan`):
+
+| Example `task_type` | Typical Artifacts | Primary Use |
 |---|---|---|
-| `code_review` | `diff`, `config` | Logic bugs, regressions, and unsafe configuration changes |
-| `security_review` | `diff`, `document`, `plan`, `config` | Injection, auth bypass, secret exposure, and control gaps |
-| `conformance_review` | `diff`, `document`, `plan` | Policy, standard, or specification compliance checks |
-| `document_audit` | `document`, `plan` | Factual, structural, or governance defects in docs |
-| `plan_audit` | `plan` | Missing rollout gates, blast-radius gaps, or flawed plans |
-| `gaps_review` | `document`, `plan` | Omitted requirements, unaddressed risks, and coverage holes |
+| `code_review` | `diff`, `config` | Logic bugs, regressions, unsafe config changes |
+| `security_review` | `diff`, `config`, `document`, `plan` | Injection, auth bypass, secret exposure, control gaps |
+| `sql_review` | `diff`, `document` | Unbounded scans, missing transactions, unsafe SQL |
+| `doc_review` | `document`, `plan` | Unverified claims, broken links, missing rollback steps |
+| `pr_review` | `diff`, `config` | PR regression checks and blocking-vs-nit calibration |
+| `<custom_slug>` | `diff`, `config`, `document`, `plan` | Any domain-specific reviewer rubric |
 
 <details>
 <summary>CLI reference, CustomCLIAdapter flags, and backfill scripts</summary>
@@ -172,7 +174,16 @@ Script-specific source flags: `--diff FILE` on `ingest_github_pr.py` and `ingest
 
 ## Closed-Loop Diagnose, Tune, and Compare
 
-Use the four-step tuning loop documented in [docs/diagnose-and-tune.md](docs/diagnose-and-tune.md) to improve any reviewer prompt or model without leaking held-out cases:
+Without a repeatable eval loop, teams tweak AI reviewer prompts by gut feel—fixing one missed bug often breaks recall elsewhere or floods PRs with false alarms. Turning every slipped production bug into a permanent regression case lets you prove each prompt edit or model upgrade against real past misses, clean controls, and held-out guardrails before rollout, compounding review quality over time instead of oscillating.
+
+`review-eval` runs this loop in four stages (full guide in [docs/diagnose-and-tune.md](docs/diagnose-and-tune.md)):
+
+1. **Baseline:** Lock an immutable `0444` baseline over real past misses and clean cases (`N >= 3` repeats).
+2. **Diagnose:** Inspect visible misses, duplicate splits, and noise clusters **only**—leaving held-out cases untouched to prevent overfitting.
+3. **Tune:** Route each gap to the right lever: a deterministic linter or hook for syntax traps, or a targeted prompt/rule edit in your reviewer instructions.
+4. **Verify:** Re-run on the same model and promote only if visible recall/noise improves and `heldout_totals` does not regress.
+
+> **In practice:** On day 1, a team freezes 20 past PR bugs and 10 clean diffs, locks a baseline, and trims two noisy prompt rules triggering false alarms. Months later, when a race condition slips into production, they add that diff as a permanent case, tune the rubric (or add a linter check), and ship only after it passes with zero regression on held-out totals.
 
 ```bash
 # 1. Run baseline with any CLI adapter (example: custom CLI)

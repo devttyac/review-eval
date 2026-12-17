@@ -21,14 +21,6 @@ if str(HERE) not in sys.path:
 
 import ingest_common as ic  # noqa: E402
 
-VALID_TASK_TYPES = {
-    "code_review",
-    "security_review",
-    "conformance_review",
-    "document_audit",
-    "plan_audit",
-    "gaps_review",
-}
 _DOC_EXTENSIONS = {".md", ".markdown", ".rst", ".txt"}
 _CONFIG_EXTENSIONS = {".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf"}
 _CODE_EXTENSIONS = {".py", ".sh", ".bash", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".sql"}
@@ -98,8 +90,10 @@ def build_retrospective_case(
         raise ic.BackfillError(f"skipped: review_miss is '{review_miss or 'missing'}', expected 'yes'")
 
     review_type = str(record.get("review_type", "")).strip()
-    if review_type not in VALID_TASK_TYPES:
-        raise ic.BackfillError(f"skipped: review_type '{review_type or 'missing'}' is not a supported task_type")
+    if not review_type or review_type == "other" or ic.rvc.TASK_TYPE_RE.fullmatch(review_type) is None:
+        raise ic.BackfillError(
+            f"skipped: review_type '{review_type or 'missing'}' is not a valid task_type slug"
+        )
 
     case_id = ic.validate_case_id(str(record.get("case_id", "")))
     retro_file = str(record.get("retro_file", "")).strip()

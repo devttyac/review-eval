@@ -1,17 +1,19 @@
 # Closed-Loop `diagnose` -> `tune` -> `compare` Workflow
 
-`review-eval` is designed not just to benchmark reviewers, but to improve them systematically without overfitting to your evaluation set. The closed loop applies identically across all six supported reviewer types and across any built-in (`claude`, `agy`, `codex`, `mock`) or custom (`--tool custom`) CLI harness.
+`review-eval` is designed not just to benchmark reviewers, but to improve them systematically without overfitting to your evaluation set. The closed loop applies identically across any reviewer type (open user-defined `task_type` slugs matching `^[a-z][a-z0-9_-]{1,63}$`) and across any built-in (`claude`, `agy`, `codex`, `mock`) or custom (`--tool custom`) CLI harness.
 
-## Supported Reviewer Types
+## Any Reviewer Type
 
-| `task_type` | Typical Artifact | Anchor Type | Primary Failure Modes |
+Define any `task_type` slug that matches your team's reviewers (`^[a-z][a-z0-9_-]{1,63}$`) and pair it with any `artifact_kind` (`diff`, `document`, `plan`, or `config`):
+
+| Example `task_type` | Typical Artifact | Anchor Type | Primary Failure Modes |
 |---|---|---|---|
 | `code_review` | `diff` / `config` | `path` + `line_start..line_end` | Missed edge cases, shallow style nitpicks (noise), missing regression checks |
 | `security_review` | `diff` / `document` / `config` | lines or `section` | Missed auth/injection/path-traversal boundaries, generic security boilerplate |
-| `conformance_review` | `diff` / `document` / `plan` | `section` (lines optional) | Silent drift from stated design contracts or ADRs |
-| `document_audit` | `document` / `plan` (`snapshot`) | `section` | Unverified claims, broken cross-references, missing failure modes |
-| `plan_audit` | `plan` (`snapshot` or diff) | `section` | Unbounded scope, missing rollback/verification criteria |
-| `gaps_review` | `document` / `plan` | `section` | Uncovered operational, security, or edge-case scenarios |
+| `sql_review` | `diff` / `document` | lines or `section` | Unbounded scans, missing index/transaction guards, unsafe dynamic SQL |
+| `doc_review` | `document` / `plan` (`snapshot`) | `section` (lines optional) | Unverified claims, broken cross-references, missing rollback/failure modes |
+| `pr_review` | `diff` (`git` or `diff`) | `path` + `line_start..line_end` | Uncovered edge cases, regressions, or noisy non-blocking nits |
+| `<custom_slug>` | any `artifact_kind` | lines and/or `section` | Any domain-specific reviewer rubric your team evaluates |
 
 ## Held-Out Isolation Rule (Non-Negotiable)
 

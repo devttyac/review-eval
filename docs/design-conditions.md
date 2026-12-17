@@ -40,7 +40,7 @@ Requirements and design status, approved by the project maintainer. Steps 1–4 
 
 **Order**
 23. Runners: `claude` and `agy` first, then `codex`.
-24. Task types: `code_review` first; other review types later.
+24. Task types: open user-defined `task_type` slugs (`^[a-z][a-z0-9_-]{1,63}$` — e.g., `code_review`, `security_review`, `sql_review`, `doc_review`, `pr_review`); `code_review` first, any other reviewer type on the same schema.
 
 ## (b) Spend cap design
 

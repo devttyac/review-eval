@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 350" width="840" height="350" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">review-eval — Blind, Repeatable Evaluation for AI Reviewers</title>
-  <desc id="hero-desc">Four-stage business-value workflow for evaluating AI code, security, document, and plan reviewers: 1. Blind Defect Tests evaluate reviewers on real past bugs without leaking answers; 2. Any CLI or Model benchmarks built-in or custom AI CLIs on identical cases; 3. Recall vs. Noise tracks real bugs caught against false alarms across repeated runs; 4. Proven Improvements confirm whether a new model or prompt genuinely improves review quality.</desc>
+  <desc id="hero-desc">Four-stage business-value workflow for evaluating any AI reviewer type (code, security, SQL, docs, PR, or custom): 1. Blind Defect Tests evaluate reviewers on real past bugs without leaking answers; 2. Any CLI or Model benchmarks built-in or custom AI CLIs on identical cases; 3. Recall vs. Noise tracks real bugs caught against false alarms across repeated runs; 4. Proven Improvements confirm whether a new model or prompt genuinely improves review quality.</desc>
   <defs>
     <pattern id="grid-light" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#57606a" stroke-width="0.75" stroke-opacity="0.06"/>

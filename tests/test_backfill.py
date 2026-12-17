@@ -102,15 +102,23 @@ class TestRetrospectiveIngestion(unittest.TestCase):
             iret.build_retrospective_case(self._base_record(review_miss="no", head_sha="2" * 40))
         self.assertIn("skipped:", str(ctx1.exception))
 
-        with self.assertRaises(ic.BackfillError) as ctx2:
-            iret.build_retrospective_case(self._base_record(review_type="other", head_sha="2" * 40))
-        self.assertIn("skipped:", str(ctx2.exception))
+        for bad_type in ("other", "Bad Case", "../x", "a"):
+            with self.subTest(review_type=bad_type):
+                with self.assertRaises(ic.BackfillError) as ctx2:
+                    iret.build_retrospective_case(self._base_record(review_type=bad_type, head_sha="2" * 40))
+                self.assertIn("skipped:", str(ctx2.exception))
+
+        custom_case = iret.build_retrospective_case(
+            self._base_record(review_type="sql_review", head_sha="2" * 40)
+        )
+        self.assertEqual(custom_case["reviewer_visible"]["task_type"], "sql_review")
+        self.assertEqual(rvc.validate_case(custom_case), [])
 
     def test_ambiguous_artifact_kind_refuses_to_guess(self):
         with self.assertRaises(ic.BackfillError) as ctx:
             iret.build_retrospective_case(
                 self._base_record(
-                    review_type="document_audit",
+                    review_type="doc_review",
                     defect_class="process",
                     path_line="docs/notes.md",
                     section="Overview",

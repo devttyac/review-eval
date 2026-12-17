@@ -1,6 +1,6 @@
 # review-eval — Format, Runner, Judge, and Backfill Reference (schema 1.0)
 
-A case is one artifact given to a reviewer — a code change, a document, a plan or a config — plus a hidden answer key that says which defects a good review should find. A healthy case has an empty answer key and measures noise. The format covers six review types (see "Review types"); evals of non-review skills come later. It works the same for every reviewer CLI (`claude`, `agy`, `codex`, `custom`, or `mock`); nothing in it depends on a vendor.
+A case is one artifact given to a reviewer — a code change, a document, a plan or a config — plus a hidden answer key that says which defects a good review should find. A healthy case has an empty answer key and measures noise. The format supports any user-defined reviewer type (`task_type` slug; see "Any Reviewer Type"). It works the same for every reviewer CLI (`claude`, `agy`, `codex`, `custom`, or `mock`); nothing in it depends on a vendor.
 
 ## Files
 
@@ -14,7 +14,7 @@ A case is one artifact given to a reviewer — a code change, a document, a plan
 | `src/review_eval_adapters.py` | Scrubbed-env subprocess adapters (`claude`, `agy`, `codex`, `custom`, plus `mock`). `AgyAdapter` (`agy 1.5.31+`) and `CodexAdapter` (`codex-cli 0.177.4+`) are calibrated; `CustomCLIAdapter` plugs in any stdin or `{PROMPT}` CLI with strict `shell=False` and no-eval validation; `ClaudeAdapter` remains mock-tested pending live calibration. |
 | `src/review_eval_runner.py` | Step 2 isolated export, pre-run leak gate, circuit breaker, 60/90 spend cap, and 24h staging resume. |
 | `src/review_eval_judge.py` | Step 3 deterministic-first matcher, enum-only judge (`claude`, `agy`, `codex`, `custom`, `manual`, `mock`), same-family opt-in (`family_relation`), duplicate-defect filtering, and 0444 scorer. |
-| `docs/diagnose-and-tune.md` | Closed-loop `diagnose` -> `tune` -> `compare` workflow across all 6 reviewer types with strict held-out isolation. |
+| `docs/diagnose-and-tune.md` | Closed-loop `diagnose` -> `tune` -> `compare` workflow across any reviewer type with strict held-out isolation. |
 | `tests/test_records.py` | Valid and invalid manifests and runs, held-out rule, immutability, compare rule, CLI. |
 | `tests/test_runner.py` | Export isolation, leak gate, scrubbed env, circuit breaker, spend cap, 24h resume, mock CLI run, Linux 128 KB `-p` limit. |
 | `tests/test_judge.py` | Deterministic/LLM/manual judge scoring, duplicate-defect filtering, same-family opt-in, 0444 run finalization, prompt-injection hardening. |
@@ -26,8 +26,8 @@ A case is one artifact given to a reviewer — a code change, a document, a plan
 
 **`reviewer_visible`** — the only part a runner may see:
 
-- `task_type` (required): which kind of review is asked for — `code_review`, `security_review`, `conformance_review`, `document_audit`, `plan_audit` or `gaps_review`. `code_review` is the documented default; the validator does not fill it in. Non-review skill modes such as `skill_output` may be added later. The field exists because the runners, repeat runs, cost gate and report are shared, while adapters and scoring rules are defined per task type.
-- `artifact_kind` (required): what is under review — `diff`, `document`, `plan` or `config`. It decides how defects must be anchored (rule 11) and must fit the review type (rule 12).
+- `task_type` (required): open user-defined reviewer slug matching `^[a-z][a-z0-9_-]{1,63}$` (2–64 characters, lowercase ASCII — for example `code_review`, `security_review`, `sql_review`, `doc_review`, or `pr_review`). `code_review` is the documented default; the validator does not fill it in. The field exists because the runners, repeat runs, cost gate and report are shared, while instructions and case sets are grouped per task type.
+- `artifact_kind` (required): what is under review — `diff`, `document`, `plan` or `config`. It decides how defects must be anchored (rule 11) and must fit the change kind (rule 12).
 - `repo`: `name`, and `remote` as a public `https` URL with no credentials, query or fragment (or `null`).
 - `change`: one of three shapes. SHAs are full, lowercase, 40 characters.
   - `{kind: git, base_sha, head_sha}` — a change between two commits.
@@ -59,24 +59,24 @@ The case `id` sits outside both halves and is shown to runners, so it must be ne
 9. **No secrets.** Any string that looks like a key, token, password assignment or private key block rejects the whole case.
 10. The id must not contain words that reveal the answer, such as `fix`, `bug`, `healthy`, `control` or `synthetic`.
 11. **Anchors by artifact kind.** A defect in a `diff` needs `line_start`/`line_end`. A defect in a `document` or `plan` needs a `section` (the heading text); lines are optional. A defect in a `config` needs lines or a `section` (a key path such as `api.auth.required_routes`). `line_start` and `line_end` always come together.
-12. **Review type, artifact and change kind fit together.** `code_review` takes a `diff` or `config`; `security_review` any kind; `conformance_review` a `diff`, `document` or `plan`; `document_audit` a `document` or `plan`; `plan_audit` a `plan`; `gaps_review` a `document` or `plan`. A `diff` artifact must be a `git` or `diff` change, never a `snapshot`.
+12. **Task type slug, artifact and change kind fit together.** `task_type` must match `^[a-z][a-z0-9_-]{1,63}$` and may pair with any `artifact_kind` (`diff`, `document`, `plan`, or `config`). A `diff` artifact must be a `git` or `diff` change, never a `snapshot`.
 
 ## Handing a case to a runner
 
 Call `reviewer_view(case)`. It refuses an invalid case and returns a copy of an allowlist: `id`, `task_type`, `artifact_kind`, `repo`, `change` and `description`. No other path is supported for giving a case to a reviewer.
 
-## Review types
+## Any Reviewer Type
 
-Each review type uses the same case format; what changes is what the reviewer receives and how a defect is anchored. A sixth `task_type` value needs no new field: the scorer matches findings by path plus line range or section, whichever the defect has.
+Every reviewer type uses the same case format (`task_type` accepts any user-defined slug matching `^[a-z][a-z0-9_-]{1,63}$`); what changes is what the reviewer receives (`artifact_kind`) and how a defect is anchored. Adding a new `task_type` slug needs no schema or code change: the scorer matches findings by path plus line range or section, whichever the defect has.
 
-| Review type | Usual artifact and change | Defect anchor | Example sources that fit |
+| Example `task_type` | Usual artifact and change | Defect anchor | Example sources that fit |
 |---|---|---|---|
 | `code_review` | `diff` as `git` or `diff` | path + lines | Git fix traces, PRs, retrospective notes, synthetic re-plants |
-| `security_review` | any; usually a `diff` or a `document` (design) | lines, or section for documents | Security review reports: findings with fixes become defects |
-| `conformance_review` | `diff`, `document` or `plan` against a stated design | section (lines optional) | Seeded conformance-verifier trial fixtures |
-| `document_audit` | `document` or `plan`, usually a `snapshot` | section | Document audit reports |
-| `plan_audit` | `plan`, as a `snapshot` or a change between plan versions | section | Plan audit reports |
-| `gaps_review` | `document` or `plan` | section | Gap review reports |
+| `security_review` | any; usually `diff`, `config`, or `document` | lines, or section for documents/configs | Security review reports: findings with fixes become defects |
+| `sql_review` | `diff` or `snapshot` of queries/migrations | path + lines or section | Query performance or schema-migration postmortems |
+| `doc_review` | `document` or `plan`, usually a `snapshot` | section (lines optional) | Design docs, runbooks, architecture plans |
+| `pr_review` | `diff` as `git` or `diff` | path + lines | Historical pull requests and follow-up fix PRs |
+| `<custom_slug>` | any valid `artifact_kind` (`diff`, `document`, `plan`, `config`) | lines and/or section per `artifact_kind` | Any team-specific reviewer rubric |
 
 **Closest ready-made format.** Seeded conformance-verifier trials already work the way this eval does: cases sat in a visible folder, their expected answers sat outside every reviewer's view, and both were fingerprinted before the run. Converting each trial case is mostly mechanical: the fixture becomes a `snapshot` or `diff`, the expected answer becomes the defect list. The trial also showed the cost of a bad fixture — three mismatches came from defects in the fixtures, not the reviewer — so converted cases need the same checking as new ones.
 
@@ -84,7 +84,7 @@ Each review type uses the same case format; what changes is what the reviewer re
 
 ## Retrospective adapter (design note, built in step 2)
 
-The adapter reads only retrospectives whose `review_miss` is `"yes"`. It maps the retrospective's `review_type` to `task_type`: `code_review`, `security_review`, `conformance_review`, `document_audit`, `plan_audit` and `gaps_review` map one-to-one. A retrospective whose `review_type` is `"other"` or missing is skipped and reported, never guessed. It sets `source_adapter: retrospective`, copies `reviewer_that_missed` and `confidence` into provenance, sets `severity: important` (above), and takes `artifact_kind` from `defect_class` and the path; when that is ambiguous it asks rather than guesses.
+The adapter reads only retrospectives whose `review_miss` is `"yes"`. It maps any valid retrospective `review_type` slug (`^[a-z][a-z0-9_-]{1,63}$`) one-to-one to `task_type` (for example `code_review`, `security_review`, `sql_review`, `doc_review`, `pr_review`). A retrospective whose `review_type` is `"other"`, missing, or not a valid slug is skipped and reported, never guessed. It sets `source_adapter: retrospective`, copies `reviewer_that_missed` and `confidence` into provenance, sets `severity: important` (above), and takes `artifact_kind` from `defect_class` and the path; when that is ambiguous it asks rather than guesses.
 
 ## Case sets and run records
 

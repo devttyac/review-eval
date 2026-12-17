@@ -148,11 +148,11 @@ def security_case() -> dict:
     return case
 
 
-def document_audit_case(doc_bytes: bytes = DOC_BYTES) -> dict:
-    """Document audit of one stored document version (snapshot), anchored by section."""
+def doc_review_case(doc_bytes: bytes = DOC_BYTES) -> dict:
+    """Document review of one stored document version (snapshot), anchored by section."""
     case = bug_case()
     case["id"] = "harness-0004"
-    case["reviewer_visible"].update(task_type="document_audit", artifact_kind="document",
+    case["reviewer_visible"].update(task_type="doc_review", artifact_kind="document",
                                     description="Maintenance handover for the sync job")
     case["reviewer_visible"]["change"] = {
         "kind": "snapshot",
@@ -173,11 +173,11 @@ def document_audit_case(doc_bytes: bytes = DOC_BYTES) -> dict:
     return case
 
 
-def plan_audit_case() -> dict:
-    """Plan audit of a plan change, anchored by section plus a line range."""
+def plan_review_case() -> dict:
+    """Plan review of a plan change, anchored by section plus a line range."""
     case = bug_case()
     case["id"] = "harness-0005"
-    case["reviewer_visible"].update(task_type="plan_audit", artifact_kind="plan",
+    case["reviewer_visible"].update(task_type="plan_review", artifact_kind="plan",
                                     description="Implementation plan revision p3")
     case["answer_key"]["defects"][0] = {
         "id": "d1",
@@ -194,7 +194,7 @@ def plan_audit_case() -> dict:
 
 
 VALID_FACTORIES = [bug_case, healthy_case, retro_case, pr_case, synthetic_case,
-                   security_case, document_audit_case, plan_audit_case]
+                   security_case, doc_review_case, plan_review_case]
 
 
 class ValidCases(unittest.TestCase):
@@ -226,11 +226,26 @@ class ValidCases(unittest.TestCase):
             root = Path(tmp)
             (root / "artifacts").mkdir()
             (root / "artifacts" / "harness-0004.md").write_bytes(DOC_BYTES)
-            self.assertEqual(rec.check_stored_file(document_audit_case(), root), [])
+            self.assertEqual(rec.check_stored_file(doc_review_case(), root), [])
             (root / "artifacts" / "harness-0004.md").write_bytes(DOC_BYTES + b"edited\n")
-            self.assertTrue(rec.check_stored_file(document_audit_case(), root))
+            self.assertTrue(rec.check_stored_file(doc_review_case(), root))
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(rec.check_stored_file(document_audit_case(), Path(tmp)))
+            self.assertTrue(rec.check_stored_file(doc_review_case(), Path(tmp)))
+
+    def test_custom_task_type_slugs_accepted_and_invalid_slugs_rejected(self):
+        for slug in ("sql_review", "pr-review", "api_design"):
+            for make in (bug_case, security_case, doc_review_case, plan_review_case):
+                with self.subTest(slug=slug, factory=make.__name__):
+                    case = make()
+                    case[RV]["task_type"] = slug
+                    self.assertEqual(rec.validate_case(case), [])
+        for bad_slug in ("Bad Case", "../x", "a", "1review", "sql_review\n", "a" * 65):
+            with self.subTest(bad_slug=bad_slug):
+                case = bug_case()
+                case[RV]["task_type"] = bad_slug
+                errors = rec.validate_case(case)
+                self.assertTrue(errors, f"expected {bad_slug!r} to be rejected")
+                self.assertTrue(any("task_type" in e for e in errors), errors)
 
 
 def mutate(make, fn):
@@ -273,27 +288,26 @@ INVALID = [
     ("fix sha placed in visible change", bug_case, _set((RV, "change", "fix_sha"), FIX), "fix_sha"),
     ("missing answer key", bug_case, _delete((AK,)), "missing required field 'answer_key'"),
     ("missing task_type", bug_case, _delete((RV, "task_type")), "missing required field 'task_type'"),
-    ("unknown task_type", bug_case, _set((RV, "task_type"), "skill_output"), "task_type"),
-    ("unknown review type", security_case, _set((RV, "task_type"), "style_review"), "task_type"),
+    ("task_type with spaces and caps", bug_case, _set((RV, "task_type"), "Bad Case"), "task_type"),
+    ("task_type with path traversal", security_case, _set((RV, "task_type"), "../x"), "task_type"),
+    ("task_type too short", bug_case, _set((RV, "task_type"), "a"), "task_type"),
+    ("task_type trailing newline", bug_case, _set((RV, "task_type"), "sql_review\n"), "task_type"),
     ("missing artifact_kind", bug_case, _delete((RV, "artifact_kind")), "missing required field 'artifact_kind'"),
     ("unknown artifact_kind", bug_case, _set((RV, "artifact_kind"), "image"), "artifact_kind"),
     ("artifact_kind in answer key", bug_case, _set((AK, "artifact_kind"), "diff"), "unknown field 'artifact_kind'"),
-    ("plan audit given a diff", plan_audit_case, _set((RV, "artifact_kind"), "diff"), "cannot review a 'diff'"),
-    ("code review given a document", bug_case, lambda c: c[RV].update(artifact_kind="document") or c[AK]["defects"][0].update(section="Usage"),
-     "cannot review a 'document'"),
-    ("diff artifact as a snapshot", document_audit_case, _set((RV, "artifact_kind"), "diff"), "cannot be given as a 'snapshot'"),
-    ("document defect with no section", document_audit_case, _delete(D0 + ("section",)), "needs a section anchor"),
-    ("plan defect with lines but no section", plan_audit_case, _delete(D0 + ("section",)), "needs a section anchor"),
+    ("diff artifact as a snapshot", doc_review_case, _set((RV, "artifact_kind"), "diff"), "cannot be given as a 'snapshot'"),
+    ("document defect with no section", doc_review_case, _delete(D0 + ("section",)), "needs a section anchor"),
+    ("plan defect with lines but no section", plan_review_case, _delete(D0 + ("section",)), "needs a section anchor"),
     ("diff defect with no lines", bug_case, lambda c: [c[AK]["defects"][0].pop(k) for k in ("line_start", "line_end")],
      "needs line_start and line_end"),
     ("config defect with no anchor", security_case, _delete(D0 + ("section",)), "needs line_start/line_end or a section"),
-    ("line_start without line_end", plan_audit_case, _delete(D0 + ("line_end",)), "must be given together"),
-    ("empty section", document_audit_case, _set(D0 + ("section",), ""), "section"),
-    ("snapshot without hash", document_audit_case, _delete((RV, "change", "artifact_sha256")), "artifact_sha256"),
-    ("snapshot path escapes", document_audit_case, _set((RV, "change", "artifact_path"), "artifacts/../../x.md"), "artifact_path"),
-    ("snapshot outside artifacts folder", document_audit_case, _set((RV, "change", "artifact_path"), "notes/x.md"), "artifact_path"),
-    ("snapshot source path absolute", document_audit_case, _set((RV, "change", "source_path"), "/tmp/example/doc.md"), "source_path"),
-    ("section leaked in description", document_audit_case,
+    ("line_start without line_end", plan_review_case, _delete(D0 + ("line_end",)), "must be given together"),
+    ("empty section", doc_review_case, _set(D0 + ("section",), ""), "section"),
+    ("snapshot without hash", doc_review_case, _delete((RV, "change", "artifact_sha256")), "artifact_sha256"),
+    ("snapshot path escapes", doc_review_case, _set((RV, "change", "artifact_path"), "artifacts/../../x.md"), "artifact_path"),
+    ("snapshot outside artifacts folder", doc_review_case, _set((RV, "change", "artifact_path"), "notes/x.md"), "artifact_path"),
+    ("snapshot source path absolute", doc_review_case, _set((RV, "change", "source_path"), "/tmp/example/doc.md"), "source_path"),
+    ("section leaked in description", doc_review_case,
      _set((RV, "description"), "Maintenance handover — see Rollback"), "reveals answer-key text"),
     ("task_type in answer key", bug_case, _set((AK, "task_type"), "code_review"), "unknown field 'task_type'"),
     ("short base sha", bug_case, _set((RV, "change", "base_sha"), "abc1234"), "base_sha"),
@@ -444,7 +458,7 @@ class ReviewerProjection(unittest.TestCase):
         self.assertEqual(set(view), VIEW_KEYS)
         self.assertEqual(set(view["change"]), {"kind", "base_sha", "head_sha"})
         self.assertEqual(set(view["repo"]), {"name", "remote"})
-        snap = rec.reviewer_view(document_audit_case())
+        snap = rec.reviewer_view(doc_review_case())
         self.assertEqual(set(snap["change"]), {"kind", "artifact_path", "artifact_sha256", "source_path", "source_sha"})
 
 

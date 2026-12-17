@@ -242,6 +242,11 @@ def run_errors(run) -> list[str]:
     errors = _structural(run, RUN_SCHEMA_PATH, "run")
     if errors:
         return errors
+    if rec.TASK_TYPE_RE.fullmatch(run["task_type"]) is None:
+        errors.append(
+            f"run.task_type: invalid task_type slug {run['task_type']!r} "
+            "(must match ^[a-z][a-z0-9_-]{1,63}$)"
+        )
     n = run["repeats"]
     if n < MIN_REPEATS:
         errors.append(f"run.repeats: at least {MIN_REPEATS} repeats are required (got {n})")
