@@ -2,11 +2,11 @@
 
 ## Status
 
-Proposed (pending maintainer approval)
+Accepted (2026-12-18)
 
 ## Date
 
-2026-12-15
+2026-12-15 (updated 2026-12-18)
 
 ## Context
 
@@ -21,7 +21,7 @@ Unattended evaluation loops can burn substantial quota or money if a broken runn
 3. **Zero overrides in scheduled mode:** Scheduled runs reject all cap overrides in both `src/review_eval_runner.py` and `src/review_eval_records.py` (`src/run.schema.json`). Upon reaching the cap, a scheduled run halts, records an incomplete non-comparable run, and emits one alert.
 4. **Interactive human override authority:** Only a human operator at the keyboard may raise a manual cap. Every override records `cap_value`, `override_value`, `time`, and a one-line `reason` in `overrides[]`. Models, agents, runners, or synced files cannot raise caps.
 5. **Per-runner circuit breaker with zero fallback:** A runner stops after `2` consecutive failures or `1` HTTP `429` response. Failed cells record `"not run"`, never misses. A failing runner never falls back to another provider or model. Partial runs are non-comparable and resume only under the same `run_id` and resolved `model_version` within `24` hours.
-6. **One-alert-per-run cap:** Each run sends at most one alert containing aggregate counts and neutral case IDs only. Alerts never include answer-key text, diffs, findings, or retrospective excerpts.
+6. **One-alert-per-run cap:** Each run sends at most one alert containing aggregate counts and neutral case IDs only, routed through the host's pluggable redacted telemetry and alert sink. Alerts never include answer-key text, diffs, findings, or retrospective excerpts.
 
 ## Rejected Alternatives
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (pending maintainer approval)
+Accepted (2026-12-18)
 
 ## Date
 
